@@ -47,6 +47,8 @@ export default async function FeeldGuideArticle({ params }) {
         category="Feeld Guide"
         backLink={{ text: "Back to Feeld Guide", href: "/feeld-guide" }}
         slug={slug}
+        // One ask at a time: skip the app card when the article embeds a web tool.
+        showInlineCta={!/<(BioBuilder|OpenerBuilder)\b/.test(article.body.raw)}
       >
         <MDXContent content={article.body.raw} />
       </ArticleLayout>

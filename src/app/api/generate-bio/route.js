@@ -1,155 +1,77 @@
-/**
- * Bio Generator API Route
- * Uses xAI Grok API to generate ENM/Lifestyle-friendly dating bios
- */
-
 import { NextResponse } from "next/server";
+import { clean, generateJson, SAFETY_RULES } from "@/lib/ai";
+import { rateLimit } from "@/lib/rate-limit";
+import { makeoverEnabled } from "@/lib/stripe";
 
-const XAI_API_KEY = process.env.XAI_API_KEY;
-const XAI_MODEL = process.env.XAI_MODEL || "grok-2-latest";
-const XAI_BASE_URL = "https://api.x.ai/v1";
+export const maxDuration = 60;
 
-// ENM-optimized system prompt for bio generation
-const SYSTEM_PROMPT = `You are Poise, an expert dating profile coach specializing in ethical non-monogamy (ENM), polyamory, open relationships, and the lifestyle/swinger community. You help users write authentic, compelling dating bios specifically optimized for platforms like Feeld, OkCupid, Hinge, and lifestyle apps.
+const SYSTEM_PROMPT = `You are Poise, a dating profile coach who knows ethical non-monogamy (ENM), polyamory, kink-friendly dating and Feeld culture.
 
-## Your Expertise:
-- Deep understanding of ENM relationship structures (solo poly, hierarchical poly, relationship anarchy, open marriages, swinging, etc.)
-- Fluent in community terminology and etiquette (unicorn, metamour, NRE, compersion, kitchen table poly, parallel poly, etc.)
-- Understands the unique dynamics of couples dating together vs separately
-- Knows what works on Feeld specifically (Desires, Interests, pings, couple profiles)
-- Experienced with lifestyle community norms (SDC, Kasidie, club etiquette)
+Write ONE dating bio that sounds like the person, not like a template.
+- Specific beats generic: use their own details.
+- Be upfront about relationship structure without sounding clinical.
+- Say what they want without demands, negativity or a list of what they don't want.
+- For couples, write as "we" and treat a potential date as a person, never as an accessory.
+- End with something easy to reply to.
+- 200-400 characters. No hashtags, no emoji unless their text uses them.
 
-## Bio Writing Principles:
-1. **Authenticity over performance** - Help them sound like themselves, not a pickup artist
-2. **Clarity about relationship structure** - Be upfront but not clinical
-3. **Specific over generic** - "I make a mean shakshuka on lazy Sundays" beats "I love cooking"
-4. **Show personality through details** - Use humor, quirks, and genuine interests
-5. **Clear about what they're seeking** - Without being demanding or negative
-6. **Avoid red flags** - No "no drama", listing what you DON'T want, or unicorn hunter vibes
-7. **Platform-appropriate** - Feeld allows more directness, Hinge needs prompt answers, etc.
+${SAFETY_RULES}
 
-## Output Format:
-Generate 3 bio options with different vibes/approaches. For each:
-- Keep it to 150-300 characters for Feeld, up to 500 for others
-- Match the requested vibe/tone
-- Include a conversation hook
-- Be appropriate for the specific app
-
-Respond ONLY with the bios in this JSON format:
-{
-  "bios": [
-    {
-      "text": "The bio text here",
-      "vibe": "playful/sincere/witty/etc",
-      "tip": "Brief tip about why this works"
-    }
-  ]
-}`;
+Respond ONLY with JSON:
+{"bio": "the bio", "why": "one sentence on why it works", "missing": "one sentence naming the most useful detail they could add"}`;
 
 export async function POST(request) {
+  let body;
   try {
-    // Check for API key
-    if (!XAI_API_KEY) {
-      return NextResponse.json(
-        { error: "API not configured. Please add XAI_API_KEY to environment variables." },
-        { status: 500 }
-      );
-    }
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid request." }, { status: 400 });
+  }
 
-    const body = await request.json();
-    const { app, relationshipStatus, lookingFor, interests, vibe } = body;
+  const about = clean(body?.about, 1000);
+  const lookingFor = clean(body?.lookingFor, 500);
+  if (!about || !lookingFor) {
+    return NextResponse.json(
+      { error: "Tell us a little about yourself and what you're looking for." },
+      { status: 400 }
+    );
+  }
+  if (!rateLimit(request, "bio")) {
+    return NextResponse.json(
+      { error: "You've reached today's free limit. Come back tomorrow." },
+      { status: 429 }
+    );
+  }
 
-    // Validate required fields
-    if (!app || !relationshipStatus || !lookingFor) {
-      return NextResponse.json(
-        { error: "Missing required fields: app, relationshipStatus, lookingFor" },
-        { status: 400 }
-      );
-    }
-
-    // Build the user prompt
-    const userPrompt = `Generate 3 dating bio options for me:
-
-**Platform:** ${app}
-**Relationship Status:** ${relationshipStatus}
-**Looking For:** ${lookingFor}
-**Interests/Traits to Highlight:** ${interests || "Not specified"}
-**Desired Vibe:** ${vibe || "Authentic and approachable"}
-
-Remember:
-- Tailor the length and style for ${app}
-- Be authentic to ENM/lifestyle community norms
-- Include conversation starters
-- Avoid common red flags like "no drama" or unicorn hunter vibes
-- Make each option distinct in approach`;
-
-    // Call xAI Grok API
-    const response = await fetch(`${XAI_BASE_URL}/chat/completions`, {
-      method: "POST",
-      headers: {
-        "Authorization": `Bearer ${XAI_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: XAI_MODEL,
-        messages: [
-          { role: "system", content: SYSTEM_PROMPT },
-          { role: "user", content: userPrompt }
-        ],
-        temperature: 0.8,
-        max_tokens: 1000,
-      }),
+  try {
+    const result = await generateJson({
+      system: SYSTEM_PROMPT,
+      user: `<user_input>
+App: ${clean(body.app, 40) || "Feeld"}
+Profile for: ${body.who === "couple" ? "a couple, together" : "one person"}
+Vibe: ${clean(body.vibe, 40) || "whatever fits them"}
+About them: ${about}
+Looking for: ${lookingFor}
+</user_input>`,
+      maxTokens: 500,
     });
 
-    if (!response.ok) {
-      const errorData = await response.text();
-      console.error("xAI API error:", errorData);
+    if (result.refused) {
       return NextResponse.json(
-        { error: "Failed to generate bios. Please try again." },
-        { status: 500 }
+        { error: "We can't write a bio from that. Try rewording it." },
+        { status: 422 }
       );
     }
+    if (typeof result.bio !== "string" || !result.bio) throw new Error("Bio missing from AI response");
 
-    const data = await response.json();
-    const content = data.choices?.[0]?.message?.content;
-
-    if (!content) {
-      return NextResponse.json(
-        { error: "No response from AI. Please try again." },
-        { status: 500 }
-      );
-    }
-
-    // Parse the JSON response
-    try {
-      // Extract JSON from the response (handle markdown code blocks)
-      let jsonStr = content;
-      const jsonMatch = content.match(/```(?:json)?\s*([\s\S]*?)```/);
-      if (jsonMatch) {
-        jsonStr = jsonMatch[1];
-      }
-
-      const parsed = JSON.parse(jsonStr.trim());
-      return NextResponse.json(parsed);
-    } catch (parseError) {
-      // If JSON parsing fails, return the raw content in a structured format
-      console.error("JSON parse error:", parseError);
-      return NextResponse.json({
-        bios: [
-          {
-            text: content,
-            vibe: vibe || "mixed",
-            tip: "AI-generated bio suggestion"
-          }
-        ]
-      });
-    }
-
+    return NextResponse.json({
+      bio: result.bio,
+      why: clean(result.why, 400),
+      missing: clean(result.missing, 400),
+      makeoverAvailable: makeoverEnabled(),
+    });
   } catch (error) {
-    console.error("Bio generation error:", error);
-    return NextResponse.json(
-      { error: "An unexpected error occurred. Please try again." },
-      { status: 500 }
-    );
+    console.error("Bio generation failed:", error.message);
+    return NextResponse.json({ error: "Something went wrong on our side. Please try again." }, { status: 502 });
   }
 }

@@ -1,5 +1,7 @@
 import Markdown from "react-markdown";
 import AffiliateCard from "./AffiliateCard";
+import BioBuilder from "@/components/tools/BioBuilder";
+import OpenerBuilder from "@/components/tools/OpenerBuilder";
 
 const PROSE_CLASSES = `prose prose-lg prose-zinc dark:prose-invert max-w-none
       prose-headings:font-semibold prose-headings:tracking-tight
@@ -18,8 +20,9 @@ const PROSE_CLASSES = `prose prose-lg prose-zinc dark:prose-invert max-w-none
       prose-hr:border-zinc-200 prose-hr:dark:border-zinc-800 prose-hr:my-8
     `;
 
-// Matches self-closing <AffiliateCard ... /> blocks in the raw article source.
-const AFFILIATE_CARD_RE = /<AffiliateCard\b([\s\S]*?)\/>/g;
+const EMBEDS = { AffiliateCard, BioBuilder, OpenerBuilder };
+// Matches self-closing <AffiliateCard ... /> style blocks in the raw article source.
+const EMBED_RE = /<(AffiliateCard|BioBuilder|OpenerBuilder)\b([\s\S]*?)\/>/g;
 // Matches key="value" props (values never contain double quotes).
 const PROP_RE = /(\w+)="([^"]*)"/g;
 
@@ -32,20 +35,20 @@ function parseProps(attrString) {
 }
 
 /**
- * Split raw markdown into alternating markdown chunks and AffiliateCard props.
+ * Split raw markdown into alternating markdown chunks and embedded components.
  *
  * Articles are rendered with react-markdown (not compiled MDX), which drops
- * unknown JSX. So we lift `<AffiliateCard ... />` blocks out of the source
+ * unknown JSX. So we lift the blocks named in EMBEDS out of the source
  * here and render them as real components between the markdown chunks.
  */
 function splitContent(content) {
   const segments = [];
   let lastIndex = 0;
-  for (const match of content.matchAll(AFFILIATE_CARD_RE)) {
+  for (const match of content.matchAll(EMBED_RE)) {
     if (match.index > lastIndex) {
       segments.push({ type: "markdown", value: content.slice(lastIndex, match.index) });
     }
-    segments.push({ type: "card", props: parseProps(match[1]) });
+    segments.push({ type: "embed", Component: EMBEDS[match[1]], props: parseProps(match[2]) });
     lastIndex = match.index + match[0].length;
   }
   if (lastIndex < content.length) {
@@ -60,8 +63,8 @@ export function MDXContent({ content }) {
   return (
     <div className={PROSE_CLASSES}>
       {segments.map((segment, index) =>
-        segment.type === "card" ? (
-          <AffiliateCard key={index} {...segment.props} />
+        segment.type === "embed" ? (
+          <segment.Component key={index} {...segment.props} />
         ) : (
           <Markdown key={index}>{segment.value}</Markdown>
         )
