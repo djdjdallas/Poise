@@ -15,6 +15,7 @@ import { AppStoreCTA } from "@/components/marketing";
  * @param {string} props.category - Article category
  * @param {{ text: string, href: string }} props.backLink - Navigation back to hub
  * @param {string} [props.slug] - Article slug for CTA tracking
+ * @param {boolean} [props.showInlineCta=true] - App download card above the article
  */
 function ArticleLayout({
   title,
@@ -25,6 +26,7 @@ function ArticleLayout({
   category,
   backLink,
   slug,
+  showInlineCta = true,
 }) {
   // Format the date for display
   const formattedDate = new Date(publishedAt).toLocaleDateString("en-US", {
@@ -95,9 +97,11 @@ function ArticleLayout({
         </header>
 
         {/* Inline CTA after header */}
-        <div className="max-w-3xl">
-          <AppStoreCTA variant="inline" articleSlug={slug} />
-        </div>
+        {showInlineCta && (
+          <div className="max-w-3xl">
+            <AppStoreCTA variant="inline" articleSlug={slug} />
+          </div>
+        )}
 
         {/* Article content with prose styling */}
         <div className="max-w-3xl">

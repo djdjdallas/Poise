@@ -15,7 +15,9 @@ const geistMono = Geist_Mono({
 export const metadata = {
   metadataBase: new URL('https://trypoise.app'),
   alternates: {
-    canonical: '/',
+    // './' resolves to each page's own URL. A fixed '/' here made every page
+    // without its own canonical tell Google it was a copy of the homepage.
+    canonical: './',
   },
   title: {
     default: "Poise - AI Dating Coach for Feeld & ENM",

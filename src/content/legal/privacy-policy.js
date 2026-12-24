@@ -52,6 +52,17 @@ We use artificial intelligence services from leading providers to power our mess
 We are transparent about this because your trust matters. If you have concerns about AI processing, please contact us at support@trypoise.app.`
     },
     {
+      title: "Web Tools and Web Purchases",
+      content: `This section covers the bio generator, opener generator and Profile Makeover on trypoise.app.
+
+- **What you type** is sent to xAI, our AI provider, to write your result. We do not save it or your results on our servers.
+- **In your browser**, we keep a draft of your form until you close the tab, and the ID of a makeover purchase so you can return to it.
+- **Payments** are processed by Stripe. We do not receive your full card number, and we do not send Stripe what you typed about yourself.
+- **Analytics** record that a tool was used and which options were picked, not the text you typed.
+
+Please do not include names, workplaces, contact details or other identifying information about yourself or anyone else.`
+    },
+    {
       title: "How We Use Your Information",
       content: `We use the information we collect for the following purposes:
 
