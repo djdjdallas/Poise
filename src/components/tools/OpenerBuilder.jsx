@@ -69,7 +69,7 @@ export default function OpenerBuilder({
         />
         <Chips name="style" label="Your style (optional)" options={STYLES} value={form.style} onChange={(v) => set("style", v)} />
         <Button type="submit" disabled={loading} className="w-full sm:w-auto">
-          {loading ? "Writing openers..." : openers ? "Write three more" : "Write my free openers"}
+          {loading ? "Writing openers, about 10 seconds..." : openers ? "Write three more" : "Write my free openers"}
         </Button>
         <ErrorMessage>{error}</ErrorMessage>
         <PrivacyNote />

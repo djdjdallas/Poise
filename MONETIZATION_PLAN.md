@@ -55,7 +55,7 @@ Funnel in PostHog, split by `placement`:
 | Variable | Value |
 |---|---|
 | `XAI_API_KEY` | The key now in `poise-oalp` |
-| `XAI_MODEL` | Leave unset. Do not copy `grok-2-latest` across |
+| `XAI_MODEL` | Leave unset. The default is `grok-4.7`: faster models invented facts about users in testing, including health claims |
 | `STRIPE_SECRET_KEY` | Restricted key with Checkout Sessions: write |
 | `STRIPE_WEBHOOK_SECRET` | From a webhook to `/api/stripe-webhook` for `checkout.session.completed` and `checkout.session.async_payment_succeeded` |
 

@@ -2,9 +2,9 @@ import { NextResponse } from "next/server";
 import { clean, generateJson, SAFETY_RULES } from "@/lib/ai";
 import { getPaidMakeover, getStripe, runsLeft } from "@/lib/stripe";
 
-export const maxDuration = 60;
+export const maxDuration = 120;
 
-const SYSTEM_PROMPT = `You are Poise, a candid, kind dating profile coach who knows ethical non-monogamy (ENM), polyamory, kink-friendly dating and Feeld culture. The user paid for a full profile makeover. Be specific to them; generic advice is a failure.
+const COACH = `You are Poise, a candid, kind dating profile coach who knows ethical non-monogamy (ENM), polyamory, kink-friendly dating and Feeld culture. The user paid for a full profile makeover. Be specific to them; generic advice is a failure.
 
 - If they pasted a current bio, quote short phrases from it in "keep" and "change". If not, base both on the details they gave.
 - The three bios must differ in structure and tone, not just wording. 200-500 characters each.
@@ -13,16 +13,24 @@ const SYSTEM_PROMPT = `You are Poise, a candid, kind dating profile coach who kn
 - For couples, write as "we" and treat a potential date as a person, never as an accessory.
 - Never promise matches, replies or results.
 
-${SAFETY_RULES}
+${SAFETY_RULES}`;
+
+// Two parallel calls: one call for everything takes up to a minute or more.
+const FEEDBACK_PROMPT = `${COACH}
 
 Respond ONLY with JSON:
 {"summary": "2-3 sentences of honest overall feedback",
  "keep": ["2-3 items"],
  "change": [{"issue": "what", "fix": "how"}],
- "bios": [{"label": "short name", "text": "the bio", "why": "one sentence"}],
- "starters": ["5 messages"],
  "boundaries": ["2-3 lines"]}
-Give 3-4 items in "change" and exactly 3 in "bios".`;
+Give 3-4 items in "change".`;
+
+const WRITING_PROMPT = `${COACH}
+
+Respond ONLY with JSON:
+{"bios": [{"label": "short name", "text": "the bio", "why": "one sentence"}],
+ "starters": ["5 messages"]}
+Give exactly 3 in "bios".`;
 
 const strings = (value) => (Array.isArray(value) ? value.filter((v) => typeof v === "string" && v) : []);
 
@@ -59,26 +67,28 @@ export async function POST(request) {
 
   let makeover;
   try {
-    const result = await generateJson({
-      system: SYSTEM_PROMPT,
-      user: `<user_input>
+    const user = `<user_input>
 App: ${clean(body.app, 40) || "Feeld"}
 Profile for: ${body.who === "couple" ? "a couple, together" : "one person"}
 Vibe: ${clean(body.vibe, 40) || "whatever fits them"}
 Current bio: ${clean(body.currentBio, 2000) || "none yet"}
 About them: ${about}
 Looking for: ${lookingFor}
-</user_input>`,
-      maxTokens: 2500,
-    });
+</user_input>`;
+    const options = { user, maxTokens: 3000, timeoutMs: 100_000 };
+    const [feedback, writing] = await Promise.all([
+      generateJson({ system: FEEDBACK_PROMPT, ...options }),
+      generateJson({ system: WRITING_PROMPT, ...options }),
+    ]);
 
-    if (result.refused) {
+    if (feedback.refused || writing.refused) {
       return NextResponse.json(
         { error: "We can't work with that text. Reword it and try again. This didn't use up a makeover." },
         { status: 422 }
       );
     }
 
+    const result = { ...feedback, ...writing };
     makeover = {
       summary: clean(result.summary, 1500),
       keep: strings(result.keep),

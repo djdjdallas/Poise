@@ -153,7 +153,7 @@ export default function Makeover({ initialSessionId }) {
           <TextArea id="mk-looking" label="What are you looking for, and any boundaries to mention?" required maxLength={800} name="lookingFor" value={form.lookingFor} onChange={(e) => set("lookingFor", e.target.value)} />
           <Chips name="vibe" label="Vibe (optional)" options={VIBES} value={form.vibe} onChange={(v) => set("vibe", v)} />
           <Button type="submit" disabled={loading} className="w-full sm:w-auto">
-            {loading ? "Working on it, up to a minute..." : "Make over my profile"}
+            {loading ? "Working on it, about a minute..." : "Make over my profile"}
           </Button>
           <ErrorMessage>{error}</ErrorMessage>
           <PrivacyNote />

@@ -136,7 +136,7 @@ export default function BioBuilder({
         />
         <Chips name="vibe" label="Vibe (optional)" options={VIBES} value={form.vibe} onChange={(v) => set("vibe", v)} />
         <Button type="submit" disabled={loading} className="w-full sm:w-auto">
-          {loading ? "Writing your bio..." : result ? "Write another" : "Write my free bio"}
+          {loading ? "Writing your bio, about 10 seconds..." : result ? "Write another" : "Write my free bio"}
         </Button>
         <ErrorMessage>{error}</ErrorMessage>
         <PrivacyNote />

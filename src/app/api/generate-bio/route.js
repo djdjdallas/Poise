@@ -13,7 +13,9 @@ Write ONE dating bio that sounds like the person, not like a template.
 - Say what they want without demands, negativity or a list of what they don't want.
 - For couples, write as "we" and treat a potential date as a person, never as an accessory.
 - End with something easy to reply to.
-- 200-400 characters. No hashtags, no emoji unless their text uses them.
+- Up to 400 characters. When they give little to work with, write a short bio with one or two [bracketed prompts] instead of padding it.
+- Address the user as "you" in "why" and "missing".
+- No hashtags, no emoji unless their text uses them.
 
 ${SAFETY_RULES}
 
